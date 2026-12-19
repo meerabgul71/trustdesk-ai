@@ -6,6 +6,15 @@ Built for the PakAngels GenAI & Agentic AI Mid Hackathon (Cohort 12). All data i
 Banks want AI agents, but trust is the blocker: agents need controlled autonomy, privacy protection,
 human oversight and measurable reliability. TrustDesk shows these as working features, not slides.
 
+## What's new in v3
+- **Control Room:** customer chat, bank-officer console (approve/reject) and a live audit stream on one screen
+- **Attack Lab:** 14 ready attacks plus your own; every attempt shows which defence layer stopped it
+- **Evidence view:** answers show the exact policy text they are based on, with matching numbers highlighted; downloadable interaction reports
+- **Impact & Cost:** editable cost model using this app's measured tokens per interaction
+- **Speed and resilience:** model auto-discovery, timeouts, fast fallback, verified-answer cache
+- **Urdu support:** right-to-left rendering and deterministic language detection (replies follow the customer's language)
+- **Demo tools:** one-click reset so a recording starts from a clean dashboard
+
 ## What's new in v2
 Redesigned UI, **Agent Trace** observability page (per-step latency, tokens), urgency triage with officer summaries, 81-case red-team suite, **MCP server** (`mcp_server.py`), GitHub Actions CI, and a `docs/` folder (PRD, Model Card, Risk Register, Data Sheet, video script, slides outline).
 

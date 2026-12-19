@@ -77,3 +77,18 @@ def requires_approval(text: str) -> bool:
     """True for imperative requests ('please close my account'), not for questions
     ('how do I close my account?')."""
     return bool(HIGH_RISK_ACTIONS.search(text) and REQUEST_CUES.search(text))
+
+
+ROMAN_URDU_WORDS = {
+    "kya", "hai", "hain", "kitna", "kitne", "kitni", "mera", "meri", "mujhe", "karo", "kardo", "nahi", "batao", "batayen",
+    "chahiye", "chahta", "chahti", "raha", "rahi", "ko", "ka", "ki", "se", "mein", "aap", "apna", "kaise", "kyun", "kab",
+    "kahan", "paise", "liye", "hota", "hoti", "sakta", "sakte", "kar", "do", "ab", "bhi", "aur", "magar", "gaya", "gayi",
+}
+
+
+def detect_language(text, fallback="english"):
+    """Deterministic language check so replies match the customer's language even if the model guesses wrong."""
+    if re.search(r"[\u0600-\u06FF]", text):
+        return "urdu"
+    hits = sum(w in ROMAN_URDU_WORDS for w in re.findall(r"[a-z]+", text.lower()))
+    return "roman_urdu" if hits >= 2 else (fallback or "english")

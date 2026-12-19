@@ -103,3 +103,9 @@ def list_audit(limit=500):
 
 def list_tickets():
     return _run("SELECT * FROM tickets ORDER BY id DESC", fetch=True)
+
+
+def reset_demo():
+    """Clear demo activity (audit, approvals, tickets) so a recording starts from a clean dashboard. Complaints are kept."""
+    for table in ("audit", "approvals", "tickets"):
+        _run(f"DELETE FROM {table}")
