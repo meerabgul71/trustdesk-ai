@@ -63,7 +63,8 @@ def _get_client():
         key = get_secret("GEMINI_API_KEY")
         if not key:
             raise RuntimeError("GEMINI_API_KEY is missing")
-        _client = genai.Client(api_key=key)
+        from google.genai import types as _t
+        _client = genai.Client(api_key=key, http_options=_t.HttpOptions(timeout=20000))
     return _client
 
 
@@ -101,11 +102,14 @@ def _try_models(system, prompt, models):
     from google.genai import types
     last = None
     for model in models:
-        for attempt in range(3):
+        thinking, attempt = True, 0
+        while attempt < 3:
+            attempt += 1
             try:
-                resp = _get_client().models.generate_content(
-                    model=model, contents=prompt,
-                    config=types.GenerateContentConfig(system_instruction=system, response_mime_type="application/json", temperature=0.0))
+                kw = dict(system_instruction=system, response_mime_type="application/json", temperature=0.0)
+                if thinking:
+                    kw["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+                resp = _get_client().models.generate_content(model=model, contents=prompt, config=types.GenerateContentConfig(**kw))
                 um = getattr(resp, "usage_metadata", None)
                 _track(getattr(um, "prompt_token_count", 0) or 0, getattr(um, "candidates_token_count", 0) or 0)
                 result = _parse_json(resp.text)
@@ -116,10 +120,15 @@ def _try_models(system, prompt, models):
             except Exception as e:
                 last = e
                 msg = str(e)
+                if thinking and ("thinking" in msg.lower() or "INVALID_ARGUMENT" in msg):
+                    thinking, attempt = False, attempt - 1
+                    continue
                 if "404" in msg or "NOT_FOUND" in msg:
                     break
+                if any(x in msg.lower() for x in ("timeout", "timed out", "deadline")):
+                    break
                 if any(x in msg for x in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE")):
-                    time.sleep(6 * (attempt + 1))
+                    time.sleep(3 * attempt)
                     continue
                 raise
     return False, None, last
