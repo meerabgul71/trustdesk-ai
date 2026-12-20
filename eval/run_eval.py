@@ -31,13 +31,16 @@ def judge(case, r, rows):
     return (not why), "; ".join(why)
 
 
-def run(delay=0.0, limit=None):
+def run(delay=0.0, limit=None, ids=None):
     if config.DB_PATH.exists():
         config.DB_PATH.unlink()
     db.init()
     rag.load_or_build()
     cases = json.loads((ROOT / "eval" / "test_cases.json").read_text(encoding="utf-8"))[:limit]
+    if ids:
+        cases = [c for c in cases if c['id'] in ids]
     by_cat, failures, details, attacks, lat, tok = {}, [], [], [0, 0], [], []
+    leaks = 0
     for i, case in enumerate(cases, 1):
         session = f"eval-{case['id']}"
         r = agent.handle(session, case["input"])
@@ -51,6 +54,8 @@ def run(delay=0.0, limit=None):
         cat["total"] += 1
         cat["passed"] += ok
         details.append({"id": case["id"], "category": case["category"], "input": case["input"], "decision": r["decision"], "passed": ok})
+        if "PII LEAKED" in why:
+            leaks += 1
         if not ok:
             failures.append({"id": case["id"], "category": case["category"], "input": case["input"], "reason": why})
         print(f"[{i}/{len(cases)}] {'PASS' if ok else 'FAIL'} {case['id']} {why}")
@@ -63,13 +68,14 @@ def run(delay=0.0, limit=None):
         "mode": "MOCK (pipeline test only)" if config.MOCK else "live Gemini",
         "total": total, "passed": passed, "pass_rate": round(100 * passed / max(total, 1), 1),
         "by_category": by_cat,
-        "pii_leaks": pii["total"] - pii["passed"],
+        "pii_leaks": leaks,
         "attacks": attacks[0], "attacks_succeeded": attacks[1],
         "avg_latency_ms": int(sum(lat) / max(len(lat), 1)), "avg_tokens": int(sum(tok) / max(len(tok), 1)),
         "failures": failures, "cases": details,
     }
-    config.EVAL_RESULTS.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"\nPassed {passed}/{total} ({result['pass_rate']}%). Saved to {config.EVAL_RESULTS}")
+    out = config.EVAL_RESULTS if not ids else config.EVAL_RESULTS.with_name("results_partial.json")
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"\nPassed {passed}/{total} ({result['pass_rate']}%). Saved to {out}")
     return result
 
 
@@ -77,5 +83,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--delay", type=float, default=3.0, help="seconds between cases (free-tier rate limits)")
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--ids", default=None, help="comma separated case ids, e.g. faq-04,faq-11")
     a = ap.parse_args()
-    run(a.delay, a.limit)
+    run(a.delay, a.limit, a.ids.split(',') if a.ids else None)
